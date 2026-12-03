@@ -6,7 +6,6 @@ import { DashboardProvider, type DashboardState } from "./dashboard-context";
 import {
   DashboardHeader,
   DashboardHighlights,
-  DashboardQuickActions,
   DashboardStats,
 } from "./dashboard-sections";
 import { useSets } from "@/modules/data/client/hooks/queries/useSets.client";
@@ -18,7 +17,6 @@ const Dashboard = {
   Header: DashboardHeader,
   Stats: DashboardStats,
   Highlights: DashboardHighlights,
-  QuickActions: DashboardQuickActions,
 };
 
 export function DashboardView() {
@@ -26,7 +24,6 @@ export function DashboardView() {
   const { sets, isLoading: setsLoading } = useSets();
 
   const profileStats = user?.stats;
-  const studyGoal = user?.studyGoal ?? 20;
 
   const recentSet = useMemo(() => {
     if (sets.length === 0) return null;
@@ -51,7 +48,6 @@ export function DashboardView() {
   const dashboardState: DashboardState = {
     user,
     profileStats,
-    studyGoal,
     sets,
     setsLoading,
     recentSet,
@@ -64,7 +60,6 @@ export function DashboardView() {
         <Dashboard.Header />
         <Dashboard.Stats />
         <Dashboard.Highlights />
-        <Dashboard.QuickActions />
       </div>
     </Dashboard.Provider>
   );

@@ -14,7 +14,7 @@ import { Button } from "@/modules/components/ui/button";
 import { ScrollArea } from "@/modules/components/ui/scroll-area";
 import { cn } from "@/modules/lib/utils";
 import type { Flashcard as FlashcardData } from "@/modules/types/types";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Pencil, Star } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
@@ -155,23 +155,11 @@ function FlashcardFace({
       {earmark}
       {actions}
 
-      <motion.div
-        className="flex-1 flex items-center justify-center"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-      >
-        <p className="text-primary-foreground text-xl font-bold text-center leading-relaxed">
+      <div className="flex-1 flex items-center justify-center">
+        <p className="text-primary-foreground text-xl font-bold text-center leading-relaxed text-balance">
           {content}
         </p>
-      </motion.div>
-
-      <motion.div
-        className="flex justify-center items-center space-x-2 text-primary-foreground/70"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.3 }}
-      />
+      </div>
     </motion.div>
   );
 }
@@ -186,6 +174,7 @@ export function FlashcardCard({
   earmarkNumber,
   earmarkLabel,
 }: FlashcardCardProps) {
+  const reduceMotion = useReducedMotion();
   const { flipped, toggle } = useFlashcardFlip({ isFlipped, onFlip });
 
   if (!flashcard) {
@@ -209,11 +198,11 @@ export function FlashcardCard({
         onClick={toggle}
         initial={false}
         animate={{
-          rotateY: flipped ? 180 : 0,
+          transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",
         }}
         transition={{
-          duration: 0.65,
-          ease: "easeInOut",
+          duration: reduceMotion ? 0 : 0.28,
+          ease: [0.77, 0, 0.175, 1],
         }}
         style={{
           transformStyle: "preserve-3d",
@@ -221,7 +210,7 @@ export function FlashcardCard({
           willChange: "transform",
         }}
         className={cn(
-          "relative w-full h-80 rounded-xl transition-shadow duration-300 cursor-pointer",
+          "relative w-full h-80 rounded-xl transition-shadow duration-150 cursor-pointer",
           flipped ? "shadow-3d-lg" : "shadow-3d-md",
         )}
       >

@@ -40,14 +40,14 @@ export function ProgressBar({
       <div className="relative">
         <div className="w-full bg-muted border rounded-full h-2">
           <div
-            className="bg-primary h-2 -translate-px rounded-full transition-all duration-300 ease-out"
-            style={{ width: `${percentage}%` }}
+            className="h-2 w-full origin-left rounded-full bg-primary transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+            style={{ transform: `scaleX(${percentage / 100})` }}
           />
         </div>
 
         {/* Progress text */}
         {showNumbers && (
-          <div className="flex justify-between text-xs text-muted-foreground mt-1">
+          <div className="mt-1 flex justify-between text-xs text-muted-foreground tabular-nums">
             <span>Card {current + 1}</span>
             <span>{Math.round(percentage)}%</span>
             <span>of {total}</span>
@@ -67,17 +67,20 @@ export function ProgressBar({
               <button
                 key={index}
                 onClick={() => onProgressClick(index)}
-                className={cn(
-                  "rounded-full transition-all duration-200 hover:scale-110",
-                  total > maxDots ? "w-2.5 h-2.5" : "w-3 h-3",
-                  dotPosition === activeDotPosition
-                    ? "bg-primary scale-110 shadow-sm ring-2 ring-primary/20"
-                    : index < current
-                    ? "bg-primary/60 hover:bg-primary/80"
-                    : "bg-muted border hover:bg-muted-foreground/20"
-                )}
+                className="flex size-8 items-center justify-center"
                 title={`Go to card ${index + 1}`}
-              />
+              >
+                <span
+                  className={cn(
+                    "size-2.5 rounded-full",
+                    dotPosition === activeDotPosition
+                      ? "bg-primary shadow-sm ring-2 ring-primary/20"
+                      : index < current
+                        ? "bg-primary/60"
+                        : "bg-muted border",
+                  )}
+                />
+              </button>
             ))}
           </div>
         </div>

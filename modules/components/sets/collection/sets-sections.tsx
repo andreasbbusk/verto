@@ -28,7 +28,7 @@ export function SetsHeader() {
     <div className="space-y-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-2">
-          <h1 className="font-mono text-4xl font-bold text-foreground tracking-tight">
+          <h1 className="font-mono text-4xl font-bold text-foreground tracking-tight text-balance">
             Flashcard sets
           </h1>
           <p className="text-muted-foreground text-sm">Manage your sets here.</p>
@@ -36,7 +36,7 @@ export function SetsHeader() {
         <Button
           onClick={openCreateDialog}
           size="sm"
-          className="w-full transition-all hover:shadow-md hover:shadow-primary/20 lg:w-auto"
+          className="w-full lg:w-auto"
         >
           <PlusCircle className="h-4 w-4 mr-2" />
           New set
@@ -156,7 +156,7 @@ export function SetsContent() {
   }
 
   return (
-    <div className="animate-in fade-in duration-300">
+    <div>
       <div className="space-y-6">
         {continueStudy?.set && (
           <Card className="p-3 w-full sm:max-w-md">

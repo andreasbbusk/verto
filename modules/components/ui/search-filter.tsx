@@ -52,7 +52,7 @@ export function SearchFilter<T extends Record<string, any>>({
         placeholder={placeholder}
         value={effectiveValue}
         onChange={(e) => handleSearch(e.target.value)}
-        className="w-full pl-10 pr-4 py-1 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground transition-all duration-300 box-border focus:border-primary focus-visible:ring-2 focus-visible:ring-primary"
+        className="w-full pl-10 pr-4 py-1 rounded-xl border border-border bg-background text-foreground placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-150 ease-[cubic-bezier(0.25,0.1,0.25,1)] box-border focus:border-primary focus-visible:ring-2 focus-visible:ring-primary"
       />
       <svg
         className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4"

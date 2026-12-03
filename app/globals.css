@@ -179,9 +179,10 @@ html {
     animation: fadeInUp 1s ease-out;
   }
 
-  /* Smooth scrolling */
-  html {
-    scroll-behavior: smooth;
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
   }
 
   /* Will-change for GSAP animations */

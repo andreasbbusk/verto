@@ -6,7 +6,6 @@ import type { FlashcardSet, Profile, ProfileStats } from "@/modules/types/types"
 export type DashboardState = {
   user: Profile;
   profileStats?: ProfileStats;
-  studyGoal: number;
   sets: FlashcardSet[];
   setsLoading: boolean;
   recentSet: FlashcardSet | null;

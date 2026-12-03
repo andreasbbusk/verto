@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@/modules/components/ui/button";
-import { Kbd } from "@/modules/components/ui/kbd";
 import { VertoLogo } from "@/modules/components/ui/logo";
 import { ScrollArea } from "@/modules/components/ui/scroll-area";
 import {
@@ -32,20 +31,11 @@ import {
   useSets,
 } from "@/modules/data/client/hooks/queries/useSets.client";
 import { cn } from "@/modules/lib/utils";
-import { useStudyProgressStore } from "@/modules/stores/study-progress.store";
 import { motion } from "framer-motion";
-import {
-  Calendar,
-  ChevronRight,
-  Home,
-  Library,
-  Plus,
-  Search,
-} from "lucide-react";
+import { ChevronRight, Home, Library, Plus } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { CommandPalette } from "./command-palette";
+import { useState } from "react";
 import { UserMenu } from "./user-menu";
 
 const navigationItems = [
@@ -58,12 +48,6 @@ const navigationItems = [
     name: "Flashcard Sets",
     href: "/sets",
     icon: Library,
-  },
-  {
-    name: "Calendar",
-    href: "/calendar",
-    icon: Calendar,
-    disabled: true,
   },
 ];
 
@@ -100,7 +84,7 @@ function SetMenuItem({ set, isActive }: { set: any; isActive: boolean }) {
             >
               <Link
                 href={`/sets/${set.id}`}
-                className="flex items-ce1nter gap-2 w-full min-w-0"
+                className="flex items-center gap-2 w-full min-w-0"
                 onMouseEnter={handlePrefetch}
               >
                 <span className="text-xs text-sidebar-foreground/70 w-6 flex-shrink-0 ml-1">
@@ -124,42 +108,7 @@ function SetMenuItem({ set, isActive }: { set: any; isActive: boolean }) {
 export function AppNavigation({ children }: AppNavigationProps) {
   const pathname = usePathname();
   const { sets, isLoading } = useSets();
-  const prefetchSetById = usePrefetchSetById();
-  const studyProgress = useStudyProgressStore((state) => state.progress);
   const [setsExpanded, setSetsExpanded] = useState(true);
-  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-
-  // Global keyboard shortcut for command palette
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        setCommandPaletteOpen((open) => !open);
-      }
-    };
-
-    document.addEventListener("keydown", down);
-    return () => document.removeEventListener("keydown", down);
-  }, []);
-
-  const recentSets = useMemo(() => {
-    if (sets.length === 0) return [];
-
-    const setMap = new Map(sets.map((set) => [set.id, set]));
-
-    return Object.entries(studyProgress)
-      .map(([setId, progress]) => ({ setId, ...progress }))
-      .filter((entry) => setMap.has(entry.setId))
-      .sort(
-        (a, b) =>
-          new Date(b.lastStudied).getTime() - new Date(a.lastStudied).getTime()
-      )
-      .slice(0, 6)
-      .map((entry) => ({
-        set: setMap.get(entry.setId)!,
-        lastStudied: entry.lastStudied,
-      }));
-  }, [sets, studyProgress]);
 
   const isActive = (href: string) => {
     // Handle root dashboard route
@@ -167,9 +116,6 @@ export function AppNavigation({ children }: AppNavigationProps) {
       return pathname === "/dashboard" || pathname === "/";
     }
     // Handle other routes with exact matching for better UX
-    if (href === "/calendar") {
-      return pathname === "/calendar";
-    }
     if (href === "/settings") {
       return pathname === "/settings" || pathname.startsWith("/settings");
     }
@@ -201,17 +147,7 @@ export function AppNavigation({ children }: AppNavigationProps) {
         {/* Sidebar Content */}
         <SidebarContent className="py-4 overflow-x-hidden">
           <SidebarGroup className="px-4">
-            <SidebarGroupContent className="space-y-3">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setCommandPaletteOpen(true)}
-                className="h-10 w-full justify-start gap-2 text-sidebar-foreground/70 bg-sidebar hover:bg-sidebar-accent hover:text-sidebar-foreground border-sidebar-border"
-              >
-                <Search className="h-4 w-4 shrink-0" />
-                <span className="flex-1 text-left">Search...</span>
-                <Kbd className="hidden md:inline-flex ml-auto">⌘K</Kbd>
-              </Button>
+            <SidebarGroupContent>
               <Button asChild size="sm" className="w-full justify-start">
                 <Link href="/sets?create=true">
                   <Plus className="h-4 w-4 mr-2" />
@@ -266,7 +202,7 @@ export function AppNavigation({ children }: AppNavigationProps) {
                             >
                               <ChevronRight
                                 className={cn(
-                                  "w-4 h-4 transition-transform",
+                                  "w-4 h-4 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
                                   setsExpanded && "rotate-90"
                                 )}
                               />
@@ -279,7 +215,10 @@ export function AppNavigation({ children }: AppNavigationProps) {
                             height: setsExpanded ? "auto" : 0,
                             opacity: setsExpanded ? 1 : 0,
                           }}
-                          transition={{ duration: 0.2, ease: "easeOut" }}
+                          transition={{
+                            duration: 0.2,
+                            ease: [0.23, 1, 0.32, 1],
+                          }}
                           className="overflow-hidden"
                         >
                           <div
@@ -326,41 +265,28 @@ export function AppNavigation({ children }: AppNavigationProps) {
                   return (
                     <SidebarMenuItem key={item.href}>
                       <div className="relative">
-                        {active && !item.disabled && (
+                        {active && (
                           <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-primary rounded-r-full" />
                         )}
-                        {item.disabled ? (
-                          <div
-                            className={cn(
-                              "w-full h-auto py-2 px-3 rounded-md flex items-center gap-3 opacity-50 cursor-not-allowed"
-                            )}
+                        <SidebarMenuButton
+                          asChild
+                          isActive={active}
+                          className={cn(
+                            "w-full h-auto py-2 px-3 hover:bg-sidebar-accent",
+                            active &&
+                              "bg-[var(--color-sidebar-accent-active)] hover:bg-[var(--color-sidebar-accent-active)]"
+                          )}
+                        >
+                          <Link
+                            href={item.href}
+                            className="flex items-center gap-3 w-full"
                           >
                             <Icon className="w-4 h-4 flex-shrink-0" />
                             <span className="font-medium text-sm">
                               {item.name}
                             </span>
-                          </div>
-                        ) : (
-                          <SidebarMenuButton
-                            asChild
-                            isActive={active}
-                            className={cn(
-                              "w-full h-auto py-2 px-3 hover:bg-sidebar-accent",
-                              active &&
-                                "bg-[var(--color-sidebar-accent-active)] hover:bg-[var(--color-sidebar-accent-active)]"
-                            )}
-                          >
-                            <Link
-                              href={item.href}
-                              className="flex items-center gap-3 w-full"
-                            >
-                              <Icon className="w-4 h-4 flex-shrink-0" />
-                              <span className="font-medium text-sm">
-                                {item.name}
-                              </span>
-                            </Link>
-                          </SidebarMenuButton>
-                        )}
+                          </Link>
+                        </SidebarMenuButton>
                       </div>
                     </SidebarMenuItem>
                   );
@@ -369,46 +295,6 @@ export function AppNavigation({ children }: AppNavigationProps) {
             </SidebarGroupContent>
           </SidebarGroup>
 
-          <SidebarSeparator className="mx-3 bg-sidebar-border" />
-
-          <SidebarGroup>
-            <SidebarGroupLabel className="px-4 py-2 mb-2 font-mono text-md">
-              Recents
-            </SidebarGroupLabel>
-            <SidebarGroupContent>
-              {recentSets.length === 0 ? (
-                <p className="px-4 py-2 text-xs text-sidebar-foreground/70">
-                  No recent sets yet
-                </p>
-              ) : (
-                <SidebarMenu className="px-3 gap-1">
-                  {recentSets.map(({ set }) => (
-                    <SidebarMenuItem key={set.id}>
-                      <SidebarMenuButton
-                        asChild
-                        isActive={isActive(`/sets/${set.id}`)}
-                        className={cn(
-                          "w-full h-auto py-2 px-3 hover:bg-sidebar-accent",
-                          isActive(`/sets/${set.id}`) &&
-                            "bg-[var(--color-sidebar-accent-active)] hover:bg-[var(--color-sidebar-accent-active)]"
-                        )}
-                      >
-                        <Link
-                          href={`/sets/${set.id}`}
-                          className="flex items-center"
-                          onMouseEnter={() => prefetchSetById(set.id)}
-                        >
-                          <span className="text-sm font-medium truncate">
-                            {set.name}
-                          </span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              )}
-            </SidebarGroupContent>
-          </SidebarGroup>
         </SidebarContent>
 
         {/* Sidebar Footer */}
@@ -416,12 +302,6 @@ export function AppNavigation({ children }: AppNavigationProps) {
           <UserMenu />
         </SidebarFooter>
       </Sidebar>
-
-      {/* Command Palette */}
-      <CommandPalette
-        open={commandPaletteOpen}
-        onOpenChange={setCommandPaletteOpen}
-      />
 
       {/* Main Content */}
       <SidebarInset>

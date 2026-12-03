@@ -13,12 +13,6 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/components/ui/dropdown-menu";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/modules/components/ui/tooltip";
-import {
-  Calendar,
   ChevronDown,
   Layers,
   Play,
@@ -70,26 +64,9 @@ export function SetDetailHeader() {
       <div className="space-y-4">
         <div className="flex flex-col gap-4 lg:gap-16 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-mono text-4xl font-bold text-foreground tracking-tight">
-                {set.name}
-              </h1>
-              {set.difficulty && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="text-sm font-mono text-amber-900 bg-amber-300/90 px-2 py-1 rounded cursor-pointer">
-                      {set.difficulty}
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>
-                      Difficulty: {set.difficulty}/5 - Indicates the difficulty of
-                      flashcards in this set
-                    </p>
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            </div>
+            <h1 className="font-mono text-4xl font-bold text-foreground tracking-tight text-balance">
+              {set.name}
+            </h1>
             <p className="max-w-2xl text-muted-foreground text-base lg:text-lg">
               {set.description || "Manage flashcards in this set"}
             </p>
@@ -148,12 +125,12 @@ export function SetDetailActions() {
 
 export function SetDetailStats() {
   const {
-    state: { flashcards, createdDateLabel, totalReviews },
+    state: { flashcards, totalReviews },
   } = useSetDetailContext();
 
   return (
     <AnimatedSection delay={0.1}>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         <Card className="gap-4 border-foreground/20 px-4 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-foreground/20 bg-background">
@@ -165,21 +142,6 @@ export function SetDetailStats() {
               </div>
               <div className="text-2xl font-mono font-semibold text-foreground">
                 {flashcards.length}
-              </div>
-            </div>
-          </div>
-        </Card>
-        <Card className="gap-4 border-foreground/20 px-4 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-foreground/20 bg-background">
-              <Calendar className="h-4 w-4 text-foreground" />
-            </div>
-            <div>
-              <div className="text-xs font-mono uppercase tracking-wide text-muted-foreground">
-                Created
-              </div>
-              <div className="text-lg font-mono font-semibold text-foreground">
-                {createdDateLabel}
               </div>
             </div>
           </div>

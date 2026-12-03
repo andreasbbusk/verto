@@ -3,14 +3,9 @@
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 
 import { buttonVariants } from "@/modules/components/ui/button";
+import { dialogMotion, overlayMotion } from "@/modules/components/ui/popup-motion";
 import { childRender } from "@/modules/components/ui/slot";
 import { cn } from "@/modules/lib/utils";
-
-const overlayMotion =
-  "data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0";
-
-const popupMotion =
-  "data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95";
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;
@@ -61,8 +56,8 @@ function AlertDialogContent({
       <AlertDialogPrimitive.Popup
         data-slot="alert-dialog-content"
         className={cn(
-          popupMotion,
-          "bg-background fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border-2 border-foreground p-6 shadow-[10px_10px_0px_0px_#111111] duration-200 outline-none sm:max-w-lg",
+          dialogMotion,
+          "bg-background fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border-2 border-foreground p-6 shadow-[10px_10px_0px_0px_#111111] outline-none sm:max-w-lg",
           className,
         )}
         {...props}

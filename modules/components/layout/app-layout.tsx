@@ -6,7 +6,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { makeQueryClient } from "@/modules/data/client/queryClient.client";
 import { AppNavigation } from "./app-nav";
-import { PageTransition } from "../ui/page-transition";
 
 interface AppLayoutProps {
   children: ReactNode;
@@ -44,13 +43,9 @@ export function AppLayout({ children }: AppLayoutProps) {
   return (
     <QueryClientProvider client={queryClient}>
       {isProtectedRoute ? (
-        <AppNavigation>
-          <PageTransition>{children}</PageTransition>
-        </AppNavigation>
+        <AppNavigation>{children}</AppNavigation>
       ) : (
-        <div className="min-h-screen">
-          <PageTransition>{children}</PageTransition>
-        </div>
+        <div className="min-h-screen">{children}</div>
       )}
       {ReactQueryDevtools ? <ReactQueryDevtools initialIsOpen={false} /> : null}
     </QueryClientProvider>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { profileQuery } from "@/modules/data/shared/profileQueryOptions";
@@ -29,14 +29,9 @@ export function SettingsView() {
     useProfileMutations();
   const router = useRouter();
 
-  const [name, setName] = useState("");
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-
-  useEffect(() => {
-    if (!profile) return;
-
-    setName(profile.name ?? "");
-  }, [profile]);
+  const name = nameDraft ?? profile?.name ?? "";
 
   const changes = useMemo(() => {
     if (!profile) return null;
@@ -105,7 +100,7 @@ export function SettingsView() {
             Settings
           </h1>
           <p className="text-muted-foreground text-sm">
-            Update your profile, study preferences, and notification settings.
+            Update your name, or delete your account.
           </p>
         </div>
         <div className="h-px w-full bg-border" />
@@ -127,7 +122,7 @@ export function SettingsView() {
               <Input
                 id="settings-name"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => setNameDraft(event.target.value)}
                 placeholder="Your name"
               />
             </div>
@@ -140,7 +135,7 @@ export function SettingsView() {
                 disabled
               />
               <p className="text-xs text-muted-foreground">
-                Email is managed by your sign-in provider.
+                Email can't be changed.
               </p>
             </div>
           </div>

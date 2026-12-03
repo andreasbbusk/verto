@@ -9,7 +9,7 @@ import {
   PopoverTrigger,
 } from "@/modules/components/ui/popover";
 import type { SessionUser } from "@/modules/types/session-user";
-import { EllipsisVertical, LogOut, Settings } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -48,26 +48,21 @@ export function UserMenu() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="outline"
-          className="w-full justify-between flex gap-3 px-3 py-5 rounded-xl transition-colors text-sidebar-foreground border-sidebar-border bg-sidebar hover:bg-sidebar-accent hover:translate-y-0"
+        <button
+          type="button"
+          className="flex h-11 w-full min-w-0 items-center gap-3 rounded-xl border border-sidebar-border bg-sidebar px-3 text-sidebar-foreground transition-colors duration-150 hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
-          <div className="flex items-center gap-3">
-            <Avatar className="h-6 w-6">
-              <div className="flex items-center justify-center w-full h-full bg-primary text-primary-foreground text-sm font-semibold rounded-full">
-                {user.name.charAt(0).toUpperCase() ||
-                  user.email.charAt(0).toUpperCase() ||
-                  "U"}
-              </div>
-            </Avatar>
-            <span className="text-sm font-medium text-sidebar-foreground truncate">
-              {user.name || user.email}
-            </span>
-          </div>
-          <div>
-            <EllipsisVertical className="h-4 w-4 text-sidebar-foreground/70 shrink-0" />
-          </div>
-        </Button>
+          <Avatar className="size-6 shrink-0">
+            <div className="flex size-full items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+              {user.name.charAt(0).toUpperCase() ||
+                user.email.charAt(0).toUpperCase() ||
+                "U"}
+            </div>
+          </Avatar>
+          <span className="min-w-0 flex-1 truncate text-left text-sm font-medium">
+            {user.name || user.email}
+          </span>
+        </button>
       </PopoverTrigger>
       <PopoverContent className="w-56 p-2" align="start" side="top">
         <div className="flex flex-col gap-1">

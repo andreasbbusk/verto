@@ -50,6 +50,7 @@ function CommandDialog({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogContent
+        motion="none"
         className={cn("overflow-hidden p-0", className)}
         showCloseButton={showCloseButton}
       >

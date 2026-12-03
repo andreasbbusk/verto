@@ -4,7 +4,6 @@ import type { MouseEvent, ReactNode } from "react";
 import { Button } from "@/modules/components/ui/button";
 import { Card, CardFooter } from "@/modules/components/ui/card";
 import { usePrefetchSetById } from "@/modules/data/client/hooks/queries/useSets.client";
-import { formatShortDate } from "@/modules/lib/date";
 import type { FlashcardSet } from "@/modules/types/types";
 import { Edit, Play, Trash2 } from "lucide-react";
 import Link from "next/link";
@@ -42,7 +41,7 @@ function SetCardShell({ set, actions }: SetCardShellProps) {
 
   return (
     <Card
-      className="group h-full cursor-pointer overflow-hidden p-0 gap-0 transition-all duration-300 hover:-translate-y-1 hover:shadow-[8px_8px_0px_0px_#111111]"
+      className="group h-full cursor-pointer overflow-hidden p-0 gap-0 transition-[translate,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-1 hover:shadow-[8px_8px_0px_0px_#111111] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
       onClick={handleCardClick}
       onMouseEnter={handlePrefetch}
     >
@@ -75,8 +74,6 @@ function SetCardShell({ set, actions }: SetCardShellProps) {
                 <span className="ml-1">reviews</span>
               </div>
             )}
-            <div>Created {formatShortDate(set.createdAt)}</div>
-            {set.difficulty && <div>Difficulty {set.difficulty}/5</div>}
           </div>
         </div>
       </div>

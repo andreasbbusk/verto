@@ -3,11 +3,9 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 
+import { anchoredPopupMotion } from "@/modules/components/ui/popup-motion";
 import { childRender } from "@/modules/components/ui/slot";
 import { cn } from "@/modules/lib/utils";
-
-const popupMotion =
-  "origin-(--transform-origin) data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2";
 
 const itemClass =
   "data-highlighted:bg-accent data-highlighted:text-accent-foreground relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
@@ -51,11 +49,16 @@ function DropdownMenuContent({
 }) {
   return (
     <MenuPrimitive.Portal>
-      <MenuPrimitive.Positioner side={side} align={align} sideOffset={sideOffset}>
+      <MenuPrimitive.Positioner
+        className="z-50"
+        side={side}
+        align={align}
+        sideOffset={sideOffset}
+      >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            popupMotion,
+            anchoredPopupMotion,
             "bg-popover text-popover-foreground font-body z-50 min-w-32 overflow-x-hidden overflow-y-auto rounded-xl border-2 border-foreground p-1 shadow-[8px_8px_0px_0px_#111111]",
             className,
           )}
@@ -218,11 +221,11 @@ function DropdownMenuSubContent({
 }: MenuPrimitive.Popup.Props) {
   return (
     <MenuPrimitive.Portal>
-      <MenuPrimitive.Positioner>
+      <MenuPrimitive.Positioner className="z-50">
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-sub-content"
           className={cn(
-            popupMotion,
+            anchoredPopupMotion,
             "bg-popover text-popover-foreground font-body z-50 min-w-32 overflow-hidden rounded-xl border-2 border-foreground p-1 shadow-[8px_8px_0px_0px_#111111]",
             className,
           )}

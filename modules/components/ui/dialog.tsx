@@ -3,14 +3,9 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { XIcon } from "lucide-react";
 
+import { dialogMotion, overlayMotion } from "@/modules/components/ui/popup-motion";
 import { childRender } from "@/modules/components/ui/slot";
 import { cn } from "@/modules/lib/utils";
-
-const overlayMotion =
-  "data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0";
-
-const popupMotion =
-  "data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -44,12 +39,17 @@ function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
 
 function DialogOverlay({
   className,
+  motion = "default",
   ...props
-}: DialogPrimitive.Backdrop.Props) {
+}: DialogPrimitive.Backdrop.Props & { motion?: "default" | "none" }) {
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
-      className={cn(overlayMotion, "fixed inset-0 z-50 bg-black/40", className)}
+      className={cn(
+        motion === "none" ? undefined : overlayMotion,
+        "fixed inset-0 z-50 bg-black/40",
+        className,
+      )}
       {...props}
     />
   );
@@ -59,18 +59,20 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  motion = "default",
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean;
+  motion?: "default" | "none";
 }) {
   return (
     <DialogPortal>
-      <DialogOverlay />
+      <DialogOverlay motion={motion} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          popupMotion,
-          "bg-background fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border-2 border-foreground p-6 shadow-[10px_10px_0px_0px_#111111] duration-200 outline-none sm:max-w-lg",
+          motion === "none" ? undefined : dialogMotion,
+          "bg-background fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border-2 border-foreground p-6 shadow-[10px_10px_0px_0px_#111111] outline-none sm:max-w-lg",
           className,
         )}
         {...props}
@@ -79,7 +81,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            className="absolute top-4 right-4 rounded-full opacity-70 transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none"
+            className="absolute top-3 right-3 flex size-10 items-center justify-center rounded-full opacity-70 transition-opacity duration-150 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none"
           >
             <XIcon />
             <span className="sr-only">Close</span>
