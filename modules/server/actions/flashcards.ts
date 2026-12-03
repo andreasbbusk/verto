@@ -2,22 +2,30 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { createClient } from "@/modules/server/supabase/server";
-import { mapFlashcard } from "@/modules/server/mappers/flashcards";
+import { requireProfileId } from "@/modules/server/auth/session";
+import {
+  deleteFlashcard as deleteFlashcardRow,
+  findFlashcard,
+  insertFlashcard,
+  listFlashcards,
+  updateFlashcard as updateFlashcardRow,
+  userOwnsSet,
+} from "@/modules/server/db/flashcards";
 import {
   getDemoFlashcardById,
   getDemoFlashcardsBySet,
 } from "@/modules/server/demo/data";
 import { isDemoSession } from "@/modules/server/demo/session";
+import { mapFlashcard } from "@/modules/server/mappers/flashcards";
 import {
   createFlashcardSchema,
   updateFlashcardSchema,
 } from "@/modules/schemas/flashcard.schema";
 import type {
-  Flashcard,
-  CreateFlashcardData,
-  UpdateFlashcardData,
   BulkCreateResult,
+  CreateFlashcardData,
+  Flashcard,
+  UpdateFlashcardData,
 } from "@/modules/types/types";
 
 const bulkFlashcardSchema = z.object({
@@ -32,18 +40,15 @@ const bulkFlashcardSchema = z.object({
     .min(1, "At least one flashcard is required"),
 });
 
-async function requireUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+async function requireOwnedSet(setId: string) {
+  const userId = await requireProfileId();
+  const ownsSet = await userOwnsSet(userId, setId);
 
-  if (error || !user) {
-    throw new Error("Unauthorized");
+  if (!ownsSet) {
+    throw new Error("Set not found");
   }
 
-  return { supabase, userId: user.id };
+  return userId;
 }
 
 export async function getFlashcardsBySet(setId: string): Promise<Flashcard[]> {
@@ -55,19 +60,9 @@ export async function getFlashcardsBySet(setId: string): Promise<Flashcard[]> {
     return getDemoFlashcardsBySet(setId);
   }
 
-  const { supabase } = await requireUser();
-
-  const { data, error } = await supabase
-    .from("flashcards")
-    .select("*")
-    .eq("set_id", setId)
-    .order("created_at", { ascending: true });
-
-  if (error) {
-    throw new Error("Failed to fetch flashcards");
-  }
-
-  return (data || []).map(mapFlashcard);
+  const userId = await requireProfileId();
+  const rows = await listFlashcards(userId, setId);
+  return rows.map(mapFlashcard);
 }
 
 export async function createFlashcard(
@@ -78,52 +73,32 @@ export async function createFlashcard(
     throw new Error("Flashcard creation is disabled in demo mode");
   }
 
-  const { supabase, userId } = await requireUser();
-
   if (!setId) {
     throw new Error("Invalid set ID");
   }
 
-  const validation = createFlashcardSchema.safeParse({
-    ...data,
-    setId,
-  });
+  const validation = createFlashcardSchema.safeParse({ ...data, setId });
 
   if (!validation.success) {
     throw new Error(validation.error.issues[0].message);
   }
 
-  const { data: setCheck, error: setError } = await supabase
-    .from("sets")
-    .select("id")
-    .eq("id", setId)
-    .single();
+  const userId = await requireOwnedSet(setId);
+  const created = await insertFlashcard({
+    userId,
+    setId,
+    front: validation.data.front.trim(),
+    back: validation.data.back.trim(),
+    starred: validation.data.starred ?? false,
+  });
 
-  if (setError || !setCheck) {
-    throw new Error("Set not found");
-  }
-
-  const { data: newFlashcard, error } = await supabase
-    .from("flashcards")
-    .insert({
-      set_id: setId,
-      user_id: userId,
-      front: validation.data.front.trim(),
-      back: validation.data.back.trim(),
-      starred: validation.data.starred ?? false,
-      review_count: 0,
-    })
-    .select("*")
-    .single();
-
-  if (error || !newFlashcard) {
+  if (!created) {
     throw new Error("Failed to create flashcard");
   }
 
   revalidatePath(`/sets/${setId}`);
   revalidatePath("/sets");
-
-  return mapFlashcard(newFlashcard);
+  return mapFlashcard(created);
 }
 
 export async function updateFlashcard(
@@ -148,51 +123,32 @@ export async function updateFlashcard(
     };
   }
 
-  const { supabase } = await requireUser();
-
   if (!setId || !cardId) {
     throw new Error("Invalid ID");
   }
 
   const validation = updateFlashcardSchema.safeParse(data);
+
   if (!validation.success) {
     throw new Error(validation.error.issues[0].message);
   }
 
-  const updateData: Record<string, unknown> = {};
+  const userId = await requireProfileId();
+  const updated = await updateFlashcardRow(userId, setId, cardId, {
+    front: validation.data.front?.trim(),
+    back: validation.data.back?.trim(),
+    starred: validation.data.starred,
+    reviewCount: validation.data.reviewCount,
+    performance: validation.data.performance,
+  });
 
-  if (validation.data.front !== undefined) {
-    updateData.front = validation.data.front.trim();
-  }
-  if (validation.data.back !== undefined) {
-    updateData.back = validation.data.back.trim();
-  }
-  if (validation.data.starred !== undefined) {
-    updateData.starred = validation.data.starred;
-  }
-  if (validation.data.reviewCount !== undefined) {
-    updateData.review_count = validation.data.reviewCount;
-  }
-  if (validation.data.performance !== undefined) {
-    updateData.performance = validation.data.performance;
-  }
-
-  const { data: updatedCard, error } = await supabase
-    .from("flashcards")
-    .update(updateData)
-    .eq("id", cardId)
-    .eq("set_id", setId)
-    .select("*")
-    .single();
-
-  if (error || !updatedCard) {
+  if (!updated) {
     throw new Error("Flashcard not found");
   }
 
   revalidatePath(`/sets/${setId}`);
   revalidatePath("/sets");
-
-  return mapFlashcard(updatedCard);
+  return mapFlashcard(updated);
 }
 
 export async function deleteFlashcard(
@@ -207,37 +163,26 @@ export async function deleteFlashcard(
     return existing;
   }
 
-  const { supabase } = await requireUser();
-
   if (!setId || !cardId) {
     throw new Error("Invalid ID");
   }
 
-  const { data: existingCard, error: existingError } = await supabase
-    .from("flashcards")
-    .select("*")
-    .eq("id", cardId)
-    .eq("set_id", setId)
-    .single();
+  const userId = await requireProfileId();
+  const existing = await findFlashcard(userId, setId, cardId);
 
-  if (existingError || !existingCard) {
+  if (!existing) {
     throw new Error("Flashcard not found");
   }
 
-  const { error } = await supabase
-    .from("flashcards")
-    .delete()
-    .eq("id", cardId)
-    .eq("set_id", setId);
+  const deleted = await deleteFlashcardRow(userId, setId, cardId);
 
-  if (error) {
+  if (!deleted) {
     throw new Error("Failed to delete flashcard");
   }
 
   revalidatePath(`/sets/${setId}`);
   revalidatePath("/sets");
-
-  return mapFlashcard(existingCard);
+  return mapFlashcard(existing);
 }
 
 export async function createFlashcardsBulk(
@@ -257,27 +202,17 @@ export async function createFlashcardsBulk(
     };
   }
 
-  const { supabase, userId } = await requireUser();
-
   if (!setId) {
     throw new Error("Invalid set ID");
   }
 
-  const setExists = await supabase
-    .from("sets")
-    .select("id")
-    .eq("id", setId)
-    .maybeSingle();
-
-  if (setExists.error || !setExists.data) {
-    throw new Error("Set not found");
-  }
-
   const validation = bulkFlashcardSchema.safeParse({ flashcards });
+
   if (!validation.success) {
     throw new Error(validation.error.issues[0].message);
   }
 
+  const userId = await requireOwnedSet(setId);
   const result: BulkCreateResult = {
     created: [],
     failed: [],
@@ -285,47 +220,38 @@ export async function createFlashcardsBulk(
     failureCount: 0,
   };
 
-  for (let i = 0; i < flashcards.length; i++) {
-    const card = flashcards[i];
+  for (let index = 0; index < flashcards.length; index++) {
+    const card = flashcards[index];
+    const cardValidation = createFlashcardSchema.safeParse({ ...card, setId });
+
+    if (!cardValidation.success) {
+      result.failed.push({
+        index,
+        card,
+        error: cardValidation.error.issues[0].message,
+      });
+      result.failureCount++;
+      continue;
+    }
 
     try {
-      const cardValidation = createFlashcardSchema.safeParse({
-        ...card,
+      const created = await insertFlashcard({
+        userId,
         setId,
+        front: cardValidation.data.front.trim(),
+        back: cardValidation.data.back.trim(),
+        starred: cardValidation.data.starred ?? false,
       });
 
-      if (!cardValidation.success) {
-        result.failed.push({
-          index: i,
-          card,
-          error: cardValidation.error.issues[0].message,
-        });
-        result.failureCount++;
-        continue;
-      }
-
-      const { data: newFlashcard, error } = await supabase
-        .from("flashcards")
-        .insert({
-          set_id: setId,
-          user_id: userId,
-          front: cardValidation.data.front.trim(),
-          back: cardValidation.data.back.trim(),
-          starred: cardValidation.data.starred ?? false,
-          review_count: 0,
-        })
-        .select("*")
-        .single();
-
-      if (error || !newFlashcard) {
+      if (!created) {
         throw new Error("Failed to create flashcard");
       }
 
-      result.created.push(mapFlashcard(newFlashcard));
+      result.created.push(mapFlashcard(created));
       result.successCount++;
     } catch (error) {
       result.failed.push({
-        index: i,
+        index,
         card,
         error: error instanceof Error ? error.message : "Unknown error",
       });
@@ -335,6 +261,5 @@ export async function createFlashcardsBulk(
 
   revalidatePath(`/sets/${setId}`);
   revalidatePath("/sets");
-
   return result;
 }

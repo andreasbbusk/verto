@@ -62,7 +62,6 @@ html {
   /* Typography */
   --font-sans: var(--font-plus-jakarta);
   --font-body: var(--font-inter);
-  --font-hand: var(--font-kalam);
   --font-mono: var(--font-plus-jakarta);
 }
 
@@ -98,11 +97,6 @@ html {
   .font-body {
     font-family: var(--font-body);
   }
-
-  .font-hand {
-    font-family: var(--font-hand);
-  }
-
 
   /* Enhanced 3D Transform Utilities for Flashcard Flip */
   .perspective-1500 {

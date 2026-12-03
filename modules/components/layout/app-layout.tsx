@@ -3,7 +3,7 @@
 import { ReactNode, useState } from "react";
 import { usePathname } from "next/navigation";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
+import dynamic from "next/dynamic";
 import { makeQueryClient } from "@/modules/data/client/queryClient.client";
 import { AppNavigation } from "./app-nav";
 import { PageTransition } from "../ui/page-transition";
@@ -11,6 +11,17 @@ import { PageTransition } from "../ui/page-transition";
 interface AppLayoutProps {
   children: ReactNode;
 }
+
+const ReactQueryDevtools =
+  process.env.NODE_ENV === "development"
+    ? dynamic(
+        () =>
+          import("@tanstack/react-query-devtools").then(
+            (mod) => mod.ReactQueryDevtools,
+          ),
+        { ssr: false },
+      )
+    : null;
 
 const protectedRoutes = [
   "/dashboard",
@@ -41,7 +52,7 @@ export function AppLayout({ children }: AppLayoutProps) {
           <PageTransition>{children}</PageTransition>
         </div>
       )}
-      <ReactQueryDevtools initialIsOpen={false} />
+      {ReactQueryDevtools ? <ReactQueryDevtools initialIsOpen={false} /> : null}
     </QueryClientProvider>
   );
 }

@@ -1,53 +1,39 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { mapSet } from "@/modules/server/mappers/sets";
-import { createClient } from "@/modules/server/supabase/server";
+import { requireProfileId } from "@/modules/server/auth/session";
+import {
+  deleteSet as deleteSetRow,
+  findSet,
+  findSetIdByName,
+  insertSet,
+  listSets,
+  recordSetStudy,
+  updateSet as updateSetRow,
+} from "@/modules/server/db/sets";
 import {
   getDemoSetById,
   getDemoSets,
   getDemoSetStatsAfterStudy,
 } from "@/modules/server/demo/data";
 import { isDemoSession } from "@/modules/server/demo/session";
+import { mapSet } from "@/modules/server/mappers/sets";
 import { createSetSchema, updateSetSchema } from "@/modules/schemas/set.schema";
 import type {
   CreateSetData,
-  UpdateSetData,
   FlashcardSet,
   SetStats,
+  UpdateSetData,
 } from "@/modules/types/types";
-
-async function requireUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    throw new Error("Unauthorized");
-  }
-
-  return { supabase, userId: user.id };
-}
 
 export async function getSets(): Promise<FlashcardSet[]> {
   if (await isDemoSession()) {
     return getDemoSets();
   }
 
-  const { supabase } = await requireUser();
-
-  const { data, error } = await supabase
-    .from("sets")
-    .select("*, set_stats(*), flashcards(count)")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    throw new Error("Failed to fetch sets");
-  }
-
-  return (data || []).map(mapSet);
+  const userId = await requireProfileId();
+  const rows = await listSets(userId);
+  return rows.map(mapSet);
 }
 
 export async function getSetById(id: string): Promise<FlashcardSet> {
@@ -63,20 +49,14 @@ export async function getSetById(id: string): Promise<FlashcardSet> {
     return demoSet;
   }
 
-  const { supabase } = await requireUser();
+  const userId = await requireProfileId();
+  const row = await findSet(userId, id);
 
-  const { data, error } = await supabase
-    .from("sets")
-    .select("*, set_stats(*), flashcards(*)")
-    .eq("id", id)
-    .order("created_at", { referencedTable: "flashcards", ascending: true })
-    .single();
-
-  if (error || !data) {
+  if (!row) {
     throw new Error("Set not found");
   }
 
-  return mapSet(data);
+  return mapSet(row);
 }
 
 export async function createSet(data: CreateSetData): Promise<FlashcardSet> {
@@ -84,71 +64,39 @@ export async function createSet(data: CreateSetData): Promise<FlashcardSet> {
     throw new Error("Set creation is disabled in demo mode");
   }
 
-  const { supabase, userId } = await requireUser();
-
+  const userId = await requireProfileId();
   const validation = createSetSchema.safeParse(data);
+
   if (!validation.success) {
     throw new Error(validation.error.issues[0].message);
   }
 
   const trimmedName = validation.data.name.trim();
+  const existingId = await findSetIdByName(userId, trimmedName);
 
-  const { data: existing, error: checkError } = await supabase
-    .from("sets")
-    .select("id")
-    .eq("user_id", userId)
-    .ilike("name", trimmedName)
-    .limit(1)
-    .maybeSingle();
-
-  if (checkError) {
-    throw new Error("Failed to check existing sets");
-  }
-
-  if (existing) {
+  if (existingId) {
     throw new Error("Set already exists");
   }
 
-  const { data: newSet, error } = await supabase
-    .from("sets")
-    .insert({
-      user_id: userId,
-      name: trimmedName,
-      description: validation.data.description?.trim() || "",
-      difficulty: validation.data.difficulty ?? 3,
-      starred: validation.data.starred ?? false,
-    })
-    .select("*")
-    .single();
+  const created = await insertSet({
+    userId,
+    name: trimmedName,
+    description: validation.data.description?.trim() || "",
+    difficulty: validation.data.difficulty ?? 3,
+    starred: validation.data.starred ?? false,
+  });
 
-  if (error || !newSet) {
+  if (!created) {
     throw new Error("Failed to create set");
   }
 
-  const { error: statsError } = await supabase
-    .from("set_stats")
-    .insert({ set_id: newSet.id })
-    .select("set_id")
-    .single();
-
-  if (statsError) {
-    throw new Error("Failed to create set stats");
-  }
-
-  const { data: withStats } = await supabase
-    .from("sets")
-    .select("*, set_stats(*), flashcards(count)")
-    .eq("id", newSet.id)
-    .single();
-
   revalidatePath("/sets");
-
-  return mapSet(withStats ?? newSet);
+  return mapSet(created);
 }
 
 export async function updateSet(
   id: string,
-  data: UpdateSetData
+  data: UpdateSetData,
 ): Promise<FlashcardSet> {
   if (!id) {
     throw new Error("Invalid set ID");
@@ -169,42 +117,26 @@ export async function updateSet(
     };
   }
 
-  const { supabase } = await requireUser();
-
+  const userId = await requireProfileId();
   const validation = updateSetSchema.safeParse(data);
+
   if (!validation.success) {
     throw new Error(validation.error.issues[0].message);
   }
 
-  const updateData: Record<string, unknown> = {};
+  const updated = await updateSetRow(userId, id, {
+    name: validation.data.name?.trim(),
+    description: validation.data.description?.trim(),
+    difficulty: validation.data.difficulty,
+    starred: validation.data.starred,
+  });
 
-  if (validation.data.name !== undefined) {
-    updateData.name = validation.data.name.trim();
-  }
-  if (validation.data.description !== undefined) {
-    updateData.description = validation.data.description.trim();
-  }
-  if (validation.data.difficulty !== undefined) {
-    updateData.difficulty = validation.data.difficulty;
-  }
-  if (validation.data.starred !== undefined) {
-    updateData.starred = validation.data.starred;
-  }
-
-  const { data: updatedSet, error } = await supabase
-    .from("sets")
-    .update(updateData)
-    .eq("id", id)
-    .select("*, set_stats(*), flashcards(count)")
-    .single();
-
-  if (error || !updatedSet) {
+  if (!updated) {
     throw new Error("Set not found");
   }
 
   revalidatePath(`/sets/${id}`);
-
-  return mapSet(updatedSet);
+  return mapSet(updated);
 }
 
 export async function deleteSet(id: string): Promise<FlashcardSet> {
@@ -220,27 +152,21 @@ export async function deleteSet(id: string): Promise<FlashcardSet> {
     return existing;
   }
 
-  const { supabase } = await requireUser();
+  const userId = await requireProfileId();
+  const existing = await findSet(userId, id);
 
-  const { data: existingSet, error: existingError } = await supabase
-    .from("sets")
-    .select("*, set_stats(*), flashcards(count)")
-    .eq("id", id)
-    .single();
-
-  if (existingError || !existingSet) {
+  if (!existing) {
     throw new Error("Set not found");
   }
 
-  const { error } = await supabase.from("sets").delete().eq("id", id);
+  const deleted = await deleteSetRow(userId, id);
 
-  if (error) {
+  if (!deleted) {
     throw new Error("Failed to delete set");
   }
 
   revalidatePath("/sets");
-
-  return mapSet(existingSet);
+  return mapSet(existing);
 }
 
 export async function recordSetStudySession(setId: string): Promise<SetStats> {
@@ -252,59 +178,10 @@ export async function recordSetStudySession(setId: string): Promise<SetStats> {
     return getDemoSetStatsAfterStudy(setId);
   }
 
-  const { supabase } = await requireUser();
-
-  const { data: existingStats, error: statsError } = await supabase
-    .from("set_stats")
-    .select("total_reviews, cards_studied, study_sessions")
-    .eq("set_id", setId)
-    .maybeSingle();
-
-  if (statsError) {
-    throw new Error("Failed to fetch set stats");
-  }
-
-  const { data: reviews, error: reviewsError } = await supabase
-    .from("flashcards")
-    .select("review_count")
-    .eq("set_id", setId);
-
-  if (reviewsError) {
-    throw new Error("Failed to fetch flashcard reviews");
-  }
-
-  const totalReviews = (reviews ?? []).reduce(
-    (sum, card) => sum + (card.review_count ?? 0),
-    0,
-  );
-
-  const lastStudiedAt = new Date().toISOString();
-  const { data: updatedStats, error: updateError } = await supabase
-    .from("set_stats")
-    .upsert(
-      {
-        set_id: setId,
-        total_reviews: totalReviews,
-        cards_studied: totalReviews,
-        study_sessions: (existingStats?.study_sessions ?? 0) + 1,
-        last_studied_at: lastStudiedAt,
-      },
-      { onConflict: "set_id" },
-    )
-    .select("total_reviews, cards_studied, study_sessions, last_studied_at")
-    .single();
-
-  if (updateError || !updatedStats) {
-    throw new Error("Failed to update set stats");
-  }
+  const userId = await requireProfileId();
+  const stats = await recordSetStudy(userId, setId);
 
   revalidatePath(`/sets/${setId}`);
   revalidatePath("/sets");
-
-  return {
-    totalReviews: updatedStats.total_reviews ?? 0,
-    cardsStudied: updatedStats.cards_studied ?? 0,
-    studySessions: updatedStats.study_sessions ?? 0,
-    lastStudiedAt: updatedStats.last_studied_at ?? null,
-  };
+  return stats;
 }

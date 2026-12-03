@@ -8,14 +8,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/modules/components/ui/popover";
-import type { User } from "@supabase/supabase-js";
+import type { SessionUser } from "@/modules/types/session-user";
 import { EllipsisVertical, LogOut, Settings } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 export function UserMenu() {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -55,13 +55,13 @@ export function UserMenu() {
           <div className="flex items-center gap-3">
             <Avatar className="h-6 w-6">
               <div className="flex items-center justify-center w-full h-full bg-primary text-primary-foreground text-sm font-semibold rounded-full">
-                {user.user_metadata?.name?.charAt(0).toUpperCase() ||
-                  user.email?.charAt(0).toUpperCase() ||
+                {user.name.charAt(0).toUpperCase() ||
+                  user.email.charAt(0).toUpperCase() ||
                   "U"}
               </div>
             </Avatar>
             <span className="text-sm font-medium text-sidebar-foreground truncate">
-              {user.user_metadata?.name || user.email}
+              {user.name || user.email}
             </span>
           </div>
           <div>

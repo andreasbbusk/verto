@@ -22,7 +22,9 @@ export function HeroSection() {
               <Link href="/signup">{hero.primaryCta}</Link>
             </Button>
             <Button variant="outline" size="lg" asChild>
-              <Link href="#features">{hero.secondaryCta}</Link>
+              <Link href="#features" prefetch={false}>
+                {hero.secondaryCta}
+              </Link>
             </Button>
           </div>
         </div>

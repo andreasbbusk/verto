@@ -1,10 +1,22 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { hashPassword, verifyPassword } from "@/modules/server/auth/password";
+import {
+  createSession,
+  destroySession,
+  readProfileId,
+} from "@/modules/server/auth/session";
+import { isUniqueViolation } from "@/modules/server/db/errors";
+import {
+  findProfile,
+  findProfileByEmail,
+  insertProfile,
+  touchLastLogin,
+} from "@/modules/server/db/profiles";
 import { loginSchema, registerSchema } from "@/modules/schemas/auth.schema";
-import { createClient } from "@/modules/server/supabase/server";
+import type { SessionUser } from "@/modules/types/session-user";
 
 type AuthField = "email" | "password" | "name";
 
@@ -12,46 +24,14 @@ type AuthResult =
   | { ok: true }
   | { ok: false; message: string; field?: AuthField };
 
-type OAuthResult = { ok: true; url: string } | { ok: false; message: string };
+const INVALID_LOGIN = "Invalid email or password";
 
-function resolveFieldFromMessage(message: string): AuthField | undefined {
-  const lowerMessage = message.toLowerCase();
-
-  if (lowerMessage.includes("password")) return "password";
-  if (lowerMessage.includes("email")) return "email";
-  if (lowerMessage.includes("name")) return "name";
+function fieldFromIssue(path: PropertyKey | undefined): AuthField | undefined {
+  if (path === "email" || path === "password" || path === "name") {
+    return path;
+  }
 
   return undefined;
-}
-
-async function resolveOrigin() {
-  const headerList = await headers();
-  const origin = headerList.get("origin");
-
-  if (origin) return origin;
-
-  const forwardedHost = headerList.get("x-forwarded-host");
-  const forwardedProto = headerList.get("x-forwarded-proto");
-  const host = headerList.get("host");
-  const inferredProto =
-    forwardedProto ??
-    (host?.includes("localhost") || host?.includes("127.0.0.1")
-      ? "http"
-      : "https");
-
-  if (forwardedHost) {
-    return `${inferredProto}://${forwardedHost}`;
-  }
-
-  if (host) {
-    return `${inferredProto}://${host}`;
-  }
-
-  if (process.env.NODE_ENV !== "production") {
-    return "http://localhost:3000";
-  }
-
-  return process.env.NEXT_PUBLIC_SITE_URL ?? "";
 }
 
 export async function signUp(
@@ -63,55 +43,30 @@ export async function signUp(
 
   if (!validation.success) {
     const issue = validation.error.issues[0];
-    const field = issue.path[0] as AuthField | undefined;
-
-    return { ok: false, message: issue.message, field };
-  }
-
-  const trimmedName = validation.data.name.trim();
-  const normalizedEmail = validation.data.email.trim();
-  const supabase = await createClient();
-
-  const { data, error } = await supabase.auth.signUp({
-    email: normalizedEmail,
-    password: validation.data.password,
-    options: {
-      data: {
-        name: trimmedName,
-      },
-    },
-  });
-
-  if (error) {
     return {
       ok: false,
-      message: error.message,
-      field: resolveFieldFromMessage(error.message),
+      message: issue.message,
+      field: fieldFromIssue(issue.path[0]),
     };
   }
 
-  if (data.user && data.session) {
-    try {
-      const { data: existingProfile, error: profileError } = await supabase
-        .from("profiles")
-        .select("id")
-        .eq("id", data.user.id)
-        .maybeSingle();
-
-      if (!existingProfile && !profileError) {
-        await supabase.from("profiles").insert({
-          id: data.user.id,
-          email: normalizedEmail.toLowerCase(),
-          name: trimmedName,
-        });
-      }
-
-      await supabase
-        .from("profile_stats")
-        .upsert({ profile_id: data.user.id }, { onConflict: "profile_id" });
-    } catch (profileError) {
-      console.error("Error with profile:", profileError);
+  try {
+    const profileId = await insertProfile({
+      email: validation.data.email.trim().toLowerCase(),
+      passwordHash: await hashPassword(validation.data.password),
+      name: validation.data.name.trim(),
+    });
+    await createSession(profileId);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return {
+        ok: false,
+        message: "An account with this email already exists",
+        field: "email",
+      };
     }
+
+    throw error;
   }
 
   revalidatePath("/", "layout");
@@ -126,87 +81,53 @@ export async function signIn(
 
   if (!validation.success) {
     const issue = validation.error.issues[0];
-    const field = issue.path[0] as AuthField | undefined;
-
-    return { ok: false, message: issue.message, field };
-  }
-
-  const normalizedEmail = validation.data.email.trim();
-  const supabase = await createClient();
-
-  const { error } = await supabase.auth.signInWithPassword({
-    email: normalizedEmail,
-    password: validation.data.password,
-  });
-
-  if (error) {
     return {
       ok: false,
-      message: error.message,
-      field: resolveFieldFromMessage(error.message),
+      message: issue.message,
+      field: fieldFromIssue(issue.path[0]),
     };
   }
 
+  const profile = await findProfileByEmail(
+    validation.data.email.trim().toLowerCase(),
+  );
+  const passwordHash = profile ? String(profile.password_hash) : "";
+  const passwordMatches =
+    passwordHash.length > 0 &&
+    (await verifyPassword(validation.data.password, passwordHash));
+
+  if (!profile || !passwordMatches) {
+    return { ok: false, message: INVALID_LOGIN, field: "password" };
+  }
+
+  await touchLastLogin(String(profile.id));
+  await createSession(String(profile.id));
   revalidatePath("/", "layout");
   return { ok: true };
 }
 
-export async function startGoogleAuth(): Promise<OAuthResult> {
-  const origin = await resolveOrigin();
-
-  if (!origin) {
-    return { ok: false, message: "Missing request origin" };
-  }
-
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: "google",
-    options: {
-      redirectTo: `${origin}/auth/callback`,
-    },
-  });
-
-  if (error || !data.url) {
-    return {
-      ok: false,
-      message: error?.message ?? "Failed to start Google auth",
-    };
-  }
-
-  return { ok: true, url: data.url };
-}
-
 export async function signOut() {
-  const supabase = await createClient();
-
-  const { error } = await supabase.auth.signOut({
-    scope: "local",
-  });
-
-  if (error) {
-    return { error: error.message };
-  }
-
+  await destroySession();
   revalidatePath("/", "layout");
   redirect("/");
 }
 
-export async function getSession() {
-  const supabase = await createClient();
+export async function getUser(): Promise<SessionUser | null> {
+  const profileId = await readProfileId();
 
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
+  if (!profileId) {
+    return null;
+  }
 
-  return session;
-}
+  const profile = await findProfile(profileId);
 
-export async function getUser() {
-  const supabase = await createClient();
+  if (!profile) {
+    return null;
+  }
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  return user;
+  return {
+    id: String(profile.id),
+    email: String(profile.email),
+    name: String(profile.name),
+  };
 }

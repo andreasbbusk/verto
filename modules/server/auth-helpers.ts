@@ -1,28 +1,20 @@
-import { createClient } from "@/modules/server/supabase/server";
+import { readProfileId } from "@/modules/server/auth/session";
+import { findProfile } from "@/modules/server/db/profiles";
 import { mapProfile } from "@/modules/server/mappers/profile";
 import type { Profile } from "@/modules/types/types";
 
 export async function authenticateRequest(): Promise<
   { success: true; user: Profile } | { success: false; error: string }
 > {
-  const supabase = await createClient();
+  const profileId = await readProfileId();
 
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
+  if (!profileId) {
     return { success: false, error: "Unauthorized" };
   }
 
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("*, profile_stats(*)")
-    .eq("id", user.id)
-    .single();
+  const profile = await findProfile(profileId);
 
-  if (profileError || !profile) {
+  if (!profile) {
     return { success: false, error: "User profile not found" };
   }
 

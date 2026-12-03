@@ -1,6 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Todo: Refactor to use Next 16 cache components
+  // Cache Components and partial prefetching stay off. Signed-in pages
+  // read the session and Neon on each request, so prefetch="navigation"
+  // would run that work for every link in view. The (dashboard) loading
+  // boundary is what lets the default Link prefetch warm the shell.
+  serverExternalPackages: ["postgres"],
   async headers() {
     const embedFrameAncestors =
       "https://andreasbusk.dk https://www.andreasbusk.dk http://localhost:3000";
